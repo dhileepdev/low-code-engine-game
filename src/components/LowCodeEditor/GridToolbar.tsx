@@ -1,8 +1,10 @@
-import React from 'react';
-import { Box, Code2, DoorClosed, Eraser, Flame, Gem, Key, Layers, Maximize2, Move, Radio, ShieldAlert, Sparkles, Square, User, Zap } from 'lucide-react';
-import { FloorType, KeyColor, ObjectType } from '../../types/puzzle';
+import React, { useState } from 'react';
+import { Activity, BarChart2, Box, ChevronDown, ChevronUp, Code2, DoorClosed, Eraser, Flame, Gem, Key, Layers, Maximize2, Move, Radio, ShieldAlert, Sparkles, Square, User, Zap } from 'lucide-react';
+import { FloorType, KeyColor, ObjectType, PuzzleLevel } from '../../types/puzzle';
+import { calculateLevelStats } from '../../services/stats';
 
 interface GridToolbarProps {
+  level: PuzzleLevel;
   activeTool: 'place' | 'erase' | 'select';
   setActiveTool: (tool: 'place' | 'erase' | 'select') => void;
   selectedObjectType: ObjectType;
@@ -18,6 +20,7 @@ interface GridToolbarProps {
 }
 
 export const GridToolbar: React.FC<GridToolbarProps> = ({
+  level,
   activeTool,
   setActiveTool,
   selectedObjectType,
@@ -31,6 +34,9 @@ export const GridToolbar: React.FC<GridToolbarProps> = ({
   onOpenCodeView,
   onClearGrid,
 }) => {
+  const [showStats, setShowStats] = useState(true);
+  const stats = calculateLevelStats(level);
+
   const objectCategories: Array<{
     label: string;
     items: Array<{ type: ObjectType; label: string; icon: React.ReactNode }>;
@@ -64,7 +70,7 @@ export const GridToolbar: React.FC<GridToolbarProps> = ({
   ];
 
   return (
-    <div className="absolute top-16 left-4 z-40 max-w-[320px] w-full p-3 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl flex flex-col gap-3">
+    <div className="absolute top-16 left-4 z-40 max-w-[320px] w-full p-3 rounded-2xl bg-slate-900/95 border border-slate-800 shadow-2xl flex flex-col gap-2.5 max-h-[85vh] overflow-y-auto">
       <div className="flex items-center justify-between pb-2 border-b border-slate-800">
         <span className="text-xs font-bold uppercase text-white tracking-wide">3D Level Forge</span>
         <button
@@ -89,6 +95,63 @@ export const GridToolbar: React.FC<GridToolbarProps> = ({
           <option value="hard">Hard</option>
           <option value="expert">Expert</option>
         </select>
+      </div>
+
+      {/* Level Metrics Analytics Card */}
+      <div className="p-2.5 rounded-xl bg-slate-950/80 border border-slate-800 flex flex-col gap-2">
+        <button
+          onClick={() => setShowStats(!showStats)}
+          className="flex items-center justify-between w-full text-left"
+        >
+          <div className="flex items-center gap-1.5 text-xs font-bold text-slate-200">
+            <BarChart2 className="w-3.5 h-3.5 text-indigo-400" />
+            <span>Level Metrics Analytics</span>
+          </div>
+          {showStats ? (
+            <ChevronUp className="w-3.5 h-3.5 text-slate-400" />
+          ) : (
+            <ChevronDown className="w-3.5 h-3.5 text-slate-400" />
+          )}
+        </button>
+
+        {showStats && (
+          <div className="flex flex-col gap-2 pt-1 border-t border-slate-800/80 text-[11px]">
+            {/* Entity Density & Path Complexity */}
+            <div className="grid grid-cols-2 gap-2">
+              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="block text-[9px] uppercase font-bold text-slate-400">Entity Density</span>
+                <span className="font-mono font-bold text-sky-400 text-xs">
+                  {stats.entityDensityPercent}% ({stats.entityCount} props)
+                </span>
+              </div>
+              <div className="p-2 rounded-lg bg-slate-900 border border-slate-800">
+                <span className="block text-[9px] uppercase font-bold text-slate-400">Path Complexity</span>
+                <span className="font-mono font-bold text-amber-400 text-xs">
+                  {stats.complexityScore}/100 ({stats.complexityRating})
+                </span>
+              </div>
+            </div>
+
+            {/* Mechanics Breakdown Pill List */}
+            <div className="flex flex-wrap items-center gap-1.5 text-[10px]">
+              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+                Lasers: <strong className="text-red-400">{stats.mechanicsBreakdown.lasers}</strong>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+                Mirrors: <strong className="text-amber-400">{stats.mechanicsBreakdown.mirrors}</strong>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+                Doors: <strong className="text-blue-400">{stats.mechanicsBreakdown.doors}</strong>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+                Plates: <strong className="text-emerald-400">{stats.mechanicsBreakdown.plates}</strong>
+              </span>
+              <span className="px-2 py-0.5 rounded bg-slate-900 border border-slate-800 text-slate-300 font-mono">
+                Rules: <strong className="text-purple-400">{stats.mechanicsBreakdown.rules}</strong>
+              </span>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Tool Selection (Place / Erase) */}
@@ -157,7 +220,7 @@ export const GridToolbar: React.FC<GridToolbarProps> = ({
       </div>
 
       {/* Object Palette */}
-      <div className="flex flex-col gap-2 max-h-[200px] overflow-y-auto pr-1">
+      <div className="flex flex-col gap-2 max-h-[180px] overflow-y-auto pr-1">
         {objectCategories.map((cat) => (
           <div key={cat.label} className="flex flex-col gap-1">
             <span className="text-[10px] uppercase font-bold text-slate-500">{cat.label}</span>
@@ -208,3 +271,4 @@ export const GridToolbar: React.FC<GridToolbarProps> = ({
     </div>
   );
 };
+

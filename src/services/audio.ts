@@ -170,6 +170,29 @@ class SoundEngine {
     osc.stop(this.ctx.currentTime + 0.04);
   }
 
+  // Play mechanical mirror rotation swivel sound
+  public playRotateMirror() {
+    if (this.isMuted) return;
+    this.initContext();
+    if (!this.ctx) return;
+
+    const osc = this.ctx.createOscillator();
+    const gain = this.ctx.createGain();
+
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(450, this.ctx.currentTime);
+    osc.frequency.linearRampToValueAtTime(850, this.ctx.currentTime + 0.08);
+
+    gain.gain.setValueAtTime(0.18, this.ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + 0.08);
+
+    osc.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    osc.start();
+    osc.stop(this.ctx.currentTime + 0.08);
+  }
+
   // Play door open energy release
   public playDoorOpen() {
     if (this.isMuted) return;

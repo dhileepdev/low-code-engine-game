@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ArrowRight, Code2, Sparkles, Plus, Play, Trash2, Cpu, Smartphone } from 'lucide-react';
+import { ArrowRight, Code2, HelpCircle, Sparkles, Plus, Play, Trash2, Cpu, Smartphone } from 'lucide-react';
 import { PuzzleLevel } from '../types/puzzle';
 import { deleteUserLevel, PRESET_LEVELS } from '../services/storage';
 import { PWAInstallButton } from './GameUI/PWAInstallButton';
@@ -9,6 +9,7 @@ interface TitleScreenProps {
   onSelectLevel: (level: PuzzleLevel, editImmediately?: boolean) => void;
   onCreateNewLevel: () => void;
   onRefreshUserLevels: () => void;
+  onOpenTutorial: () => void;
 }
 
 export const TitleScreen: React.FC<TitleScreenProps> = ({
@@ -16,6 +17,7 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
   onSelectLevel,
   onCreateNewLevel,
   onRefreshUserLevels,
+  onOpenTutorial,
 }) => {
   const [activeTab, setActiveTab] = useState<'presets' | 'custom'>('presets');
 
@@ -42,7 +44,16 @@ export const TitleScreen: React.FC<TitleScreenProps> = ({
           </div>
         </div>
 
-        <PWAInstallButton />
+        <div className="flex items-center gap-2">
+          <button
+            onClick={onOpenTutorial}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700 text-xs font-semibold shadow transition active:scale-95"
+          >
+            <HelpCircle className="w-4 h-4 text-indigo-400" />
+            <span>How to Play</span>
+          </button>
+          <PWAInstallButton />
+        </div>
       </header>
 
       {/* Hero Central Title & CTA Block (Bespoke SVG Title Lockup) */}

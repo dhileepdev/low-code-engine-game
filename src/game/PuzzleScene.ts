@@ -17,6 +17,14 @@ import {
   createWallMesh,
 } from './proceduralMeshes';
 
+interface Particle {
+  mesh: THREE.Mesh;
+  velocity: THREE.Vector3;
+  life: number;
+  maxLife: number;
+  initialScale: number;
+}
+
 export class PuzzleScene {
   private container: HTMLDivElement;
   private renderer: THREE.WebGLRenderer;
@@ -35,6 +43,10 @@ export class PuzzleScene {
   private entityGroups: Map<string, THREE.Group> = new Map();
   private playerGroup: THREE.Group | null = null;
   private laserLinesGroup: THREE.Group = new THREE.Group();
+
+  // Particle System
+  private particlesGroup: THREE.Group = new THREE.Group();
+  private activeParticles: Particle[] = [];
 
   // Grid Raycasting helper
   private raycaster: THREE.Raycaster = new THREE.Raycaster();
@@ -108,6 +120,7 @@ export class PuzzleScene {
     this.setupLighting();
 
     this.scene.add(this.laserLinesGroup);
+    this.scene.add(this.particlesGroup);
 
     // Handle Window Resize
     window.addEventListener('resize', this.onResize);
@@ -351,6 +364,11 @@ export class PuzzleScene {
         beam.quaternion.setFromUnitVectors(axis, dir);
 
         this.laserLinesGroup.add(beam);
+
+        // Spawn high-energy laser spark particle effect at ray impact/bounce point
+        const endWorldX = seg.x2 - halfW + 0.5;
+        const endWorldZ = seg.z2 - halfH + 0.5;
+        this.spawnLaserHitEffect(endWorldX, endWorldZ, laser.color);
       });
     });
   }
@@ -388,10 +406,128 @@ export class PuzzleScene {
     this.timeoutId = window.setTimeout(poll, 5);
   }
 
+  public spawnParticleBurst(
+    x: number,
+    y: number,
+    z: number,
+    colorHex: number | string,
+    count: number = 24,
+    speed: number = 2.2,
+    size: number = 0.06,
+    type: 'key' | 'victory' | 'laser' | 'burst' = 'burst'
+  ) {
+    if (this.isSoftwareGl) count = Math.min(count, 12); // cap for software GL performance
+
+    const geometry = new THREE.SphereGeometry(size, 6, 6);
+
+    for (let i = 0; i < count; i++) {
+      const material = new THREE.MeshBasicMaterial({
+        color: new THREE.Color(colorHex),
+        transparent: true,
+        opacity: 1,
+      });
+
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+
+      let velocity: THREE.Vector3;
+      if (type === 'key') {
+        velocity = new THREE.Vector3(
+          (Math.random() - 0.5) * speed * 0.8,
+          Math.random() * speed * 1.2 + 0.6,
+          (Math.random() - 0.5) * speed * 0.8
+        );
+      } else if (type === 'victory') {
+        velocity = new THREE.Vector3(
+          (Math.random() - 0.5) * speed * 1.6,
+          Math.random() * speed * 2.2 + 1.2,
+          (Math.random() - 0.5) * speed * 1.6
+        );
+      } else if (type === 'laser') {
+        velocity = new THREE.Vector3(
+          (Math.random() - 0.5) * speed * 1.2,
+          Math.random() * speed * 0.8 + 0.3,
+          (Math.random() - 0.5) * speed * 1.2
+        );
+      } else {
+        velocity = new THREE.Vector3(
+          (Math.random() - 0.5) * speed,
+          (Math.random() - 0.5) * speed,
+          (Math.random() - 0.5) * speed
+        );
+      }
+
+      const maxLife = 0.5 + Math.random() * 0.5;
+      this.particlesGroup.add(mesh);
+      this.activeParticles.push({
+        mesh,
+        velocity,
+        life: maxLife,
+        maxLife,
+        initialScale: size,
+      });
+    }
+  }
+
+  public spawnKeyCollectEffect(gridX: number, gridZ: number, colorKey?: string) {
+    if (!this.level) return;
+    const halfW = this.level.width / 2;
+    const halfH = this.level.height / 2;
+
+    const hex = colorKey === 'red' ? 0xef4444 : colorKey === 'blue' ? 0x3b82f6 : colorKey === 'green' ? 0x22c55e : 0xeab308;
+    this.spawnParticleBurst(gridX - halfW + 0.5, 0.4, gridZ - halfH + 0.5, hex, 30, 2.5, 0.07, 'key');
+  }
+
+  public spawnVictoryEffect(gridX: number, gridZ: number) {
+    if (!this.level) return;
+    const halfW = this.level.width / 2;
+    const halfH = this.level.height / 2;
+
+    // Burst fireworks colors
+    [0xa855f7, 0x38bdf8, 0xf59e0b, 0xec4899, 0x22c55e].forEach((col) => {
+      this.spawnParticleBurst(
+        gridX - halfW + 0.5 + (Math.random() - 0.5) * 0.4,
+        0.2,
+        gridZ - halfH + 0.5 + (Math.random() - 0.5) * 0.4,
+        col,
+        20,
+        3.0,
+        0.08,
+        'victory'
+      );
+    });
+  }
+
+  public spawnLaserHitEffect(worldX: number, worldZ: number, colorHex: string = '#ef4444') {
+    this.spawnParticleBurst(worldX, 0.4, worldZ, colorHex, 18, 1.8, 0.05, 'laser');
+  }
+
+  private updateParticles(dt: number) {
+    for (let i = this.activeParticles.length - 1; i >= 0; i--) {
+      const p = this.activeParticles[i];
+      p.life -= dt;
+
+      if (p.life <= 0) {
+        this.particlesGroup.remove(p.mesh);
+        p.mesh.geometry.dispose();
+        (p.mesh.material as THREE.Material).dispose();
+        this.activeParticles.splice(i, 1);
+      } else {
+        p.mesh.position.addScaledVector(p.velocity, dt);
+        p.velocity.y -= 2.5 * dt; // gravity decay
+
+        const progress = Math.max(0, p.life / p.maxLife);
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = progress;
+        p.mesh.scale.setScalar(progress);
+      }
+    }
+  }
+
   private startLoop = () => {
     const tick = () => {
       if (this.isDestroyed) return;
 
+      this.updateParticles(0.016);
       this.controls.update();
       this.renderer.render(this.scene, this.camera);
 
@@ -417,6 +553,15 @@ export class PuzzleScene {
     window.removeEventListener('resize', this.onResize);
     cancelAnimationFrame(this.animationFrameId);
     clearTimeout(this.timeoutId);
+
+    // Dispose active particles
+    this.activeParticles.forEach((p) => {
+      this.particlesGroup.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      (p.mesh.material as THREE.Material).dispose();
+    });
+    this.activeParticles = [];
+
     this.pmremGenerator.dispose();
     this.renderer.dispose();
   }

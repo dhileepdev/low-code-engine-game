@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowLeft, Code2, Edit3, Gem, Key, Play, RotateCcw, Undo2, Volume2, VolumeX } from 'lucide-react';
+import { ArrowLeft, Code2, Edit3, Gem, HelpCircle, Key, Play, RotateCcw, Undo2, Volume2, VolumeX } from 'lucide-react';
 import { GameState, KeyColor } from '../../types/puzzle';
 import { PWAInstallButton } from './PWAInstallButton';
 
@@ -10,6 +10,7 @@ interface TopHUDProps {
   onRestartLevel: () => void;
   onUndo: () => void;
   onOpenRulesModal: () => void;
+  onOpenTutorial: () => void;
   onBackToTitle: () => void;
   isMuted: boolean;
   onToggleMute: () => void;
@@ -22,6 +23,7 @@ export const TopHUD: React.FC<TopHUDProps> = ({
   onRestartLevel,
   onUndo,
   onOpenRulesModal,
+  onOpenTutorial,
   onBackToTitle,
   isMuted,
   onToggleMute,
@@ -127,6 +129,15 @@ export const TopHUD: React.FC<TopHUDProps> = ({
         >
           {isEditMode ? <Play className="w-4 h-4" /> : <Edit3 className="w-4 h-4" />}
           <span>{isEditMode ? 'Test Play' : 'Edit Level'}</span>
+        </button>
+
+        {/* Tutorial Help button */}
+        <button
+          onClick={onOpenTutorial}
+          className="p-2 rounded-xl bg-slate-900/80 hover:bg-slate-800 text-slate-300 border border-slate-800 transition active:scale-95"
+          title="Interactive Guide & Tutorial"
+        >
+          <HelpCircle className="w-4 h-4 text-indigo-400" />
         </button>
 
         {/* Restart level */}

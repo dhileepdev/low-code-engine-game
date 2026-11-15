@@ -219,7 +219,7 @@ export function rotateMirror(state: GameState, mirrorId: string): GameState {
   if (mirror && mirror.type === 'mirror') {
     pushSnapshot(state);
     mirror.rotation = ((mirror.rotation || 0) + 90) % 360;
-    soundEngine.playSwitch();
+    soundEngine.playRotateMirror();
     state.bannerMessage = `Rotated ${mirror.customName || 'Mirror'} to ${mirror.rotation}°`;
     recalculateLasersAndRules(state);
   }

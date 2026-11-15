@@ -18,6 +18,7 @@ import { OfflineIndicator } from './components/GameUI/OfflineIndicator';
 import { RuleBuilderModal } from './components/LowCodeEditor/RuleBuilderModal';
 import { GridToolbar } from './components/LowCodeEditor/GridToolbar';
 import { CodeViewModal } from './components/LowCodeEditor/CodeViewModal';
+import { TutorialModal } from './components/GameUI/TutorialModal';
 
 export default function App() {
   const [mode, setMode] = useState<'TITLE' | 'PLAYING' | 'EDITING'>('TITLE');
@@ -34,6 +35,7 @@ export default function App() {
   // Modals
   const [showRulesModal, setShowRulesModal] = useState(false);
   const [showCodeModal, setShowCodeModal] = useState(false);
+  const [showTutorialModal, setShowTutorialModal] = useState(false);
   const [isMuted, setIsMuted] = useState(false);
 
   // Three.js Canvas Container Ref & Manager
@@ -47,6 +49,10 @@ export default function App() {
 
   useEffect(() => {
     refreshUserLevels();
+    const hasSeen = localStorage.getItem('puzzlecraft_has_seen_tutorial');
+    if (hasSeen !== 'true') {
+      setShowTutorialModal(true);
+    }
   }, []);
 
   // Initialize Three.js Scene once mounted
@@ -95,16 +101,16 @@ export default function App() {
 
       if (['ArrowUp', 'KeyW'].includes(e.code)) {
         e.preventDefault();
-        setGameState((prev) => movePlayer(prev, 'north'));
+        handleMovePlayer('north');
       } else if (['ArrowDown', 'KeyS'].includes(e.code)) {
         e.preventDefault();
-        setGameState((prev) => movePlayer(prev, 'south'));
+        handleMovePlayer('south');
       } else if (['ArrowLeft', 'KeyA'].includes(e.code)) {
         e.preventDefault();
-        setGameState((prev) => movePlayer(prev, 'west'));
+        handleMovePlayer('west');
       } else if (['ArrowRight', 'KeyD'].includes(e.code)) {
         e.preventDefault();
-        setGameState((prev) => movePlayer(prev, 'east'));
+        handleMovePlayer('east');
       } else if (e.code === 'Space') {
         e.preventDefault();
         handleRotateMirrorAtPlayer();
@@ -173,7 +179,22 @@ export default function App() {
   };
 
   const handleMovePlayer = (dir: Direction) => {
-    setGameState((prev) => movePlayer(prev, dir));
+    setGameState((prev) => {
+      const next = movePlayer(prev, dir);
+
+      // Trigger Key Collect Particle Burst
+      if (next.inventory.keys.size > prev.inventory.keys.size) {
+        const newlyCollectedColor = Array.from(next.inventory.keys).find((k) => !prev.inventory.keys.has(k));
+        puzzleSceneRef.current?.spawnKeyCollectEffect(next.playerPos.x, next.playerPos.z, newlyCollectedColor);
+      }
+
+      // Trigger Level Victory Particle Fireworks Burst
+      if (!prev.isWon && next.isWon) {
+        puzzleSceneRef.current?.spawnVictoryEffect(next.playerPos.x, next.playerPos.z);
+      }
+
+      return next;
+    });
   };
 
   const handleRotateMirrorAtPlayer = () => {
@@ -273,6 +294,7 @@ export default function App() {
           onSelectLevel={(lvl) => handleSelectLevel(lvl, false)}
           onCreateNewLevel={handleCreateNewLevel}
           onRefreshUserLevels={refreshUserLevels}
+          onOpenTutorial={() => setShowTutorialModal(true)}
         />
       )}
 
@@ -286,6 +308,7 @@ export default function App() {
             onRestartLevel={handleRestartLevel}
             onUndo={handleUndo}
             onOpenRulesModal={() => setShowRulesModal(true)}
+            onOpenTutorial={() => setShowTutorialModal(true)}
             onBackToTitle={() => setMode('TITLE')}
             isMuted={isMuted}
             onToggleMute={() => setIsMuted(soundEngine.toggleMute())}
@@ -294,6 +317,7 @@ export default function App() {
           {/* Grid Editor Toolbar */}
           {mode === 'EDITING' && (
             <GridToolbar
+              level={currentLevel}
               activeTool={activeTool}
               setActiveTool={setActiveTool}
               selectedObjectType={selectedObjectType}
@@ -364,6 +388,11 @@ export default function App() {
             />
           )}
         </>
+      )}
+
+      {/* Interactive Step-by-Step Tutorial Overlay */}
+      {showTutorialModal && (
+        <TutorialModal onClose={() => setShowTutorialModal(false)} />
       )}
 
       {/* Offline Connectivity Banner */}
